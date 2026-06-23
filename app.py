@@ -148,13 +148,13 @@ html = f"""
     display:flex;
     align-items:center;
     justify-content:space-between;
-    background: #f5f5f5;
+    background: #b8b8b8;
   }}
   .footer-txt {{ font-size:11px; color:#ccc; }}
   .footer-txt a {{ color:#8D0E57; text-decoration:none; }}
-  .cds {{ opacity:.55; transition:opacity .2s; display:block; }}
-  .cds:hover {{ opacity:1; }}
-  .cds img {{ height:19px; width:auto; display:block; }}
+  .cds {{ display:block; }}
+  .cds img {{ height:19px; width:auto; display:block; filter:brightness(0) invert(1); transition:filter .2s; }}
+  .cds:hover img {{ filter:brightness(0) saturate(100%) invert(39%) sepia(80%) saturate(700%) hue-rotate(195deg) brightness(105%); }}
 
   /* Tab Bar */
   .tab-bar {{ display:flex; border-top:1px solid #f0dcea; background:#faf7f9; }}
