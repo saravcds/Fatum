@@ -148,13 +148,80 @@ html = f"""
     display:flex;
     align-items:center;
     justify-content:space-between;
-    background: #c8c8c8;
+    background: #f5f5f5;
   }}
   .footer-txt {{ font-size:11px; color:#ccc; }}
   .footer-txt a {{ color:#8D0E57; text-decoration:none; }}
   .cds {{ opacity:.55; transition:opacity .2s; display:block; }}
   .cds:hover {{ opacity:1; }}
   .cds img {{ height:19px; width:auto; display:block; }}
+
+  /* Tab Bar */
+  .tab-bar {{ display:flex; border-top:1px solid #f0dcea; background:#faf7f9; }}
+  .tab-btn {{
+    flex:1; padding:12px 8px; border:none; background:transparent;
+    font-size:13px; font-weight:600; color:#aaa; cursor:pointer;
+    border-bottom:3px solid transparent; transition:all .2s;
+    font-family:'Inter',sans-serif;
+  }}
+  .tab-btn.active {{ color:#8D0E57; border-bottom-color:#8D0E57; background:white; }}
+  .tab-btn:hover:not(.active) {{ color:#c04a80; background:#fdf0f7; }}
+
+  /* Panels */
+  .panel {{ background:#faf7f9; }}
+  .panel-hint {{ text-align:center; font-size:11px; color:#bbb; padding:0 16px 14px; margin:0; }}
+
+  /* Chat */
+  .chat-area {{
+    padding:14px 16px 6px; min-height:190px; max-height:250px;
+    overflow-y:auto; display:flex; flex-direction:column; gap:10px;
+  }}
+  .chat-bubble {{ display:flex; align-items:flex-end; gap:8px; max-width:88%; }}
+  .maya-bubble {{ align-self:flex-start; }}
+  .user-bubble {{ align-self:flex-end; flex-direction:row-reverse; }}
+  .bub-avatar {{
+    width:28px; height:28px; border-radius:50%;
+    background:#8D0E57; color:white;
+    font-size:12px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }}
+  .user-avatar {{
+    width:28px; height:28px; border-radius:50%;
+    background:#555; color:white;
+    font-size:12px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }}
+  .bub-text {{
+    background:white; border-radius:16px 16px 16px 4px;
+    padding:9px 12px; font-size:13px; color:#222; line-height:1.45;
+    box-shadow:0 1px 4px rgba(0,0,0,.07);
+  }}
+  .user-bubble .bub-text {{ background:#8D0E57; color:white; border-radius:16px 16px 4px 16px; }}
+  .chat-footer {{ padding:10px 14px 12px; background:white; border-top:1px solid #f0dcea; }}
+  .chat-input-row {{ display:flex; gap:8px; align-items:center; }}
+  .chat-input {{
+    flex:1; padding:10px 14px; border:1.5px solid #e8d0e0;
+    border-radius:22px; font-size:13px; font-family:'Inter',sans-serif;
+    outline:none; color:#222;
+  }}
+  .chat-input:focus {{ border-color:#8D0E57; }}
+  .send-btn {{
+    width:40px; height:40px; border-radius:50%;
+    background:#8D0E57; color:white; border:none;
+    font-size:16px; cursor:pointer; flex-shrink:0; transition:background .2s;
+  }}
+  .send-btn:hover {{ background:#a01468; }}
+  .chat-hint {{ text-align:center; font-size:10px; color:#ccc; margin:6px 0 0; }}
+  .typing-dot {{
+    display:inline-block; width:6px; height:6px; border-radius:50%;
+    background:#8D0E57; animation:bounce 1.2s infinite; margin:0 2px;
+  }}
+  .typing-dot:nth-child(2) {{ animation-delay:.2s; }}
+  .typing-dot:nth-child(3) {{ animation-delay:.4s; }}
+  @keyframes bounce {{
+    0%,80%,100% {{ transform:translateY(0); }}
+    40%          {{ transform:translateY(-6px); }}
+  }}
 </style>
 </head>
 <body>
@@ -196,9 +263,37 @@ html = f"""
 
   </div>
 
-  <!-- ElevenLabs widget — inside card above how it works -->
-  <div style="background:white; padding:10px 24px 16px; display:flex; justify-content:center; border-top:1px solid #f0dcea;">
-    <elevenlabs-convai agent-id="{AGENT_ID}"></elevenlabs-convai>
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-voice" onclick="switchTab('voice')">&#127897;&#xFE0F; Talk to Maya</button>
+    <button class="tab-btn" id="tab-chat" onclick="switchTab('chat')">&#128172; Start Chat</button>
+  </div>
+
+  <!-- Voice Panel -->
+  <div id="panel-voice" class="panel">
+    <div class="widget-wrap" style="padding:22px 24px 18px;">
+      <elevenlabs-convai agent-id="{AGENT_ID}"></elevenlabs-convai>
+    </div>
+    <p class="panel-hint">Tap the orb below to start talking to Maya</p>
+  </div>
+
+  <!-- Chat Panel -->
+  <div id="panel-chat" class="panel" style="display:none;">
+    <div class="chat-area" id="chat-messages">
+      <div class="chat-bubble maya-bubble">
+        <div class="bub-avatar">M</div>
+        <div class="bub-text">Hi! I&#x2019;m Maya &#x1F44B; How can I help you with your insurance today?</div>
+      </div>
+    </div>
+    <div class="chat-footer">
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" class="chat-input"
+          placeholder="Type a message to Maya&#x2026;"
+          onkeydown="if(event.key==='Enter')sendMsg()" />
+        <button class="send-btn" onclick="sendMsg()">&#10148;</button>
+      </div>
+      <p class="chat-hint">Powered by ElevenLabs ConvAI &middot; Secure &amp; Private</p>
+    </div>
   </div>
 
   <!-- How it works -->
@@ -237,9 +332,108 @@ html = f"""
 
 </div>
 
-<script src="https://elevenlabs.io/convai-widget/index.js" async></script>
+<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
 </body>
 </html>
 """
 
-components.html(html, height=740, scrolling=False)
+# Append JavaScript block separately to avoid f-string curly-brace conflicts
+_js = """
+<script>
+function switchTab(tab) {
+  document.getElementById('panel-voice').style.display = tab === 'voice' ? '' : 'none';
+  document.getElementById('panel-chat').style.display  = tab === 'chat'  ? '' : 'none';
+  document.getElementById('tab-voice').classList.toggle('active', tab === 'voice');
+  document.getElementById('tab-chat').classList.toggle('active',  tab === 'chat');
+  if (tab === 'chat') {
+    setTimeout(function(){ document.getElementById('chat-input').focus(); }, 120);
+    initWS();
+  }
+}
+
+var ws = null;
+var EL_AGENT = "agent_1601kvbas7m8f7wrsn0q4tfp4tjb";
+
+function initWS() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  ws = new WebSocket("wss://api.elevenlabs.io/v1/convai/conversation?agent_id=" + EL_AGENT);
+  ws.onopen  = function() { console.log("EL WS open"); };
+  ws.onerror = function() { ws = null; };
+  ws.onclose = function() { ws = null; };
+  ws.onmessage = function(evt) {
+    try {
+      var msg = JSON.parse(evt.data);
+      if (msg.type === "agent_response") {
+        var txt = (msg.agent_response_event || {}).agent_response || "";
+        if (txt) { removeTyping(); appendBubble("maya", txt); }
+      } else if (msg.type === "ping") {
+        var eid = (msg.ping_event || {}).event_id || 0;
+        ws.send(JSON.stringify({type:"pong",event_id:eid}));
+      }
+    } catch(e) {}
+  };
+}
+
+function appendBubble(who, text) {
+  var area = document.getElementById("chat-messages");
+  var wrap = document.createElement("div");
+  wrap.className = "chat-bubble " + (who === "maya" ? "maya-bubble" : "user-bubble");
+  var av = document.createElement("div");
+  av.className = who === "maya" ? "bub-avatar" : "user-avatar";
+  av.textContent = who === "maya" ? "M" : "U";
+  var bub = document.createElement("div");
+  bub.className = "bub-text";
+  bub.textContent = text;
+  wrap.appendChild(av); wrap.appendChild(bub);
+  area.appendChild(wrap);
+  area.scrollTop = area.scrollHeight;
+}
+
+function showTyping() {
+  var area = document.getElementById("chat-messages");
+  var wrap = document.createElement("div");
+  wrap.className = "chat-bubble maya-bubble";
+  wrap.id = "typing-indicator";
+  var av = document.createElement("div"); av.className = "bub-avatar"; av.textContent = "M";
+  var bub = document.createElement("div"); bub.className = "bub-text";
+  bub.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+  wrap.appendChild(av); wrap.appendChild(bub);
+  area.appendChild(wrap);
+  area.scrollTop = area.scrollHeight;
+}
+
+function removeTyping() {
+  var el = document.getElementById("typing-indicator");
+  if (el) el.remove();
+}
+
+function sendMsg() {
+  var input = document.getElementById("chat-input");
+  var text  = (input.value || "").trim();
+  if (!text) return;
+  input.value = "";
+  appendBubble("user", text);
+  showTyping();
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    initWS();
+    setTimeout(function(){ doSend(text); }, 900);
+  } else {
+    doSend(text);
+  }
+}
+
+function doSend(text) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({type:"user_transcript",user_transcript:text}));
+  } else {
+    removeTyping();
+    appendBubble("maya", "I'm having trouble connecting. Please try the Talk to Maya option or refresh the page.");
+  }
+}
+</script>
+"""
+
+# Inject JS before </body>
+html = html.replace("</body>", _js + "</body>", 1)
+
+components.html(html, height=820, scrolling=False)
