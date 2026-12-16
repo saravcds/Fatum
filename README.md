@@ -87,3 +87,18 @@ What's new in v2:
 
 Run it locally with `streamlit run app_v2.py`. To deploy it next to the POC on
 Streamlit Cloud, create a second app from this repo with main file `app_v2.py`.
+
+---
+
+## Live avatar (both pages)
+
+`app.py` and `app_v2.py` now share one page, `maya_page.py`, and only differ in
+agent id and labels. Maya's photo is "alive":
+- Her eyes blink every few seconds and her head sways slightly.
+- During a voice call her mouth opens and closes with the agent's actual audio
+  volume, and a ring pulses around her while she speaks.
+- In chat her mouth moves for a moment after each reply.
+
+The voice call uses the ElevenLabs JS SDK (`@elevenlabs/client`, loaded from
+jsDelivr) instead of the widget orb, because the widget doesn't tell the page when
+Maya is speaking. If the SDK can't load, the page falls back to the widget orb.
