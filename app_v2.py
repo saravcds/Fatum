@@ -20,4 +20,5 @@ render(
     sub_suffix=" &middot; v2",
     voice_hint="Talk to Maya in Papiamentu, Dutch or English",
     chat_placeholder="Skirbi, typ of type a message&#x2026;",
+    avatar_3d="app/static/maya3d.glb",
 )
