@@ -501,10 +501,10 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
       .avatar-inner img { width: 100%; height: 100%; display: block; }
       .avatar3d { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
       .avatar.has3d .avatar3d { opacity: 1; }
-      /* 3D mode: a bigger dark circle (same ring as the photo) */
+      /* 3D mode: a bigger light circle (same ring and colours as the photo) */
       .avatar.stage3d {
         width: 230px; height: 230px;
-        background: radial-gradient(circle at 50% 40%, #333 0%, #202020 65%, #151515 100%);
+        background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f7e6ef 100%);
       }
       .avatar.has3d .avatar-inner { visibility: hidden; }
       .lid {
