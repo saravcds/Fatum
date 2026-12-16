@@ -20,5 +20,8 @@ render(
     sub_suffix=" &middot; v2",
     voice_hint="Talk to Maya in Papiamentu, Dutch or English",
     chat_placeholder="Skirbi, typ of type a message&#x2026;",
-    avatar_3d="app/static/maya3d.glb",
+    # DEMO ONLY: maya3d-demo.glb is the Ready Player Me "brunette" avatar from TalkingHead,
+    # licensed CC BY-NC 4.0 (non-commercial). Swap back to "app/static/maya3d.glb" (CC0)
+    # or a commercially licensed model before any client or public launch.
+    avatar_3d="app/static/maya3d-demo.glb",
 )
