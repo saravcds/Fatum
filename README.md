@@ -121,6 +121,6 @@ Maya is speaking. If the SDK can't load, the page falls back to the widget orb.
 - If WebGL or the model fails to load, the animated photo is shown instead.
 - **Demo face:** v2 currently uses `static/maya3d-demo.glb`, the Ready Player Me
   "brunette" avatar shipped with TalkingHead (the face used by the Ava and HeadAudio
-  demos), shown head-and-shoulders on a dark stage like the HeadAudio demo. It is licensed **CC BY-NC 4.0, non-commercial only**. Switch v2 back
+  demos), with glasses, in a dark circle like the original photo. It is licensed **CC BY-NC 4.0, non-commercial only**. Switch v2 back
   to `app/static/maya3d.glb` (CC0) or a commercially licensed model before any client or
   public launch.

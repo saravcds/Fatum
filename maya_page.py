@@ -501,14 +501,11 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
       .avatar-inner img { width: 100%; height: 100%; display: block; }
       .avatar3d { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
       .avatar.has3d .avatar3d { opacity: 1; }
-      /* 3D mode: a dark stage showing head and shoulders (like the HeadAudio demo) */
+      /* 3D mode: a bigger dark circle (same ring as the photo) */
       .avatar.stage3d {
-        width: 100%; max-width: 400px; height: 330px; border-radius: 22px;
-        background: radial-gradient(ellipse at 50% 35%, #2e2e2e 0%, #202020 60%, #161616 100%);
-        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+        width: 230px; height: 230px;
+        background: radial-gradient(circle at 50% 40%, #333 0%, #202020 65%, #151515 100%);
       }
-      .avatar.stage3d.live     { box-shadow: 0 0 0 3px #8D0E57, 0 10px 30px rgba(0,0,0,.25); }
-      .avatar.stage3d.speaking { animation: none; box-shadow: 0 0 0 3px #d0408c, 0 10px 30px rgba(0,0,0,.25); }
       .avatar.has3d .avatar-inner { visibility: hidden; }
       .lid {
         position: absolute; top: 28.6%; width: 14%; height: 7.2%;
@@ -705,7 +702,7 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
     # Inject JS before </body>, using the same agent id as the voice widget
     html = html.replace("</body>", _js.replace("__AGENT_ID__", agent_id) + "</body>", 1)
 
-    components.html(html, height=960 if avatar_3d else 820, scrolling=False)
+    components.html(html, height=860 if avatar_3d else 820, scrolling=False)
 
 
 # 3D talking head (TalkingHead, MIT: github.com/met4citizen/TalkingHead) on three.js.
@@ -730,7 +727,7 @@ const stage = document.getElementById("avatar");
 stage.classList.add("stage3d");
 try {
   const head = new TalkingHead(box, {
-    cameraView: "upper", cameraDistance: -0.6, cameraRotateEnable: false, lipsyncModules: [],
+    cameraView: "head", cameraDistance: 0.3, cameraY: 0.02, cameraRotateEnable: false, lipsyncModules: [],
     modelPixelRatio: Math.min(2, window.devicePixelRatio || 1), modelFPS: 30,
     // Same look as the HeadAudio demo: environment light only.
     lightAmbientIntensity: 0, lightDirectIntensity: 0, lightSpotIntensity: 0,
