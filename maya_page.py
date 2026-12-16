@@ -24,7 +24,10 @@ def lang_pill(label):
 
 
 def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutch or English",
-           chat_placeholder="Type a message to Maya&#x2026;"):
+           chat_placeholder="Type a message to Maya&#x2026;", avatar_3d=None):
+    """avatar_3d: path of a TalkingHead-compatible GLB served by Streamlit static serving
+    (for example "app/static/maya3d.glb"). When set, a 3D Maya replaces the photo;
+    if WebGL or the model fails to load, the animated photo stays as a fallback."""
     MAYA_IMG = base64.b64encode(_IMG_PATH.read_bytes()).decode("ascii")
     lang_pills = "\n      ".join(lang_pill(p) for p in lang_pills)
 
@@ -277,6 +280,7 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
             <div class="lid lid-r"></div>
             <div class="mouth" id="mouth"></div>
           </div>
+          <div class="avatar3d" id="avatar3d"></div>
         </div>
 
         <div class="maya-name">Maya</div>
@@ -495,6 +499,17 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
         50%     { transform: translateY(-2px) rotate(.6deg); }
       }
       .avatar-inner img { width: 100%; height: 100%; display: block; }
+      .avatar3d { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+      .avatar.has3d .avatar3d { opacity: 1; }
+      /* 3D mode: a dark stage showing head and shoulders (like the HeadAudio demo) */
+      .avatar.stage3d {
+        width: 100%; max-width: 400px; height: 330px; border-radius: 22px;
+        background: radial-gradient(ellipse at 50% 35%, #2e2e2e 0%, #202020 60%, #161616 100%);
+        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      }
+      .avatar.stage3d.live     { box-shadow: 0 0 0 3px #8D0E57, 0 10px 30px rgba(0,0,0,.25); }
+      .avatar.stage3d.speaking { animation: none; box-shadow: 0 0 0 3px #d0408c, 0 10px 30px rgba(0,0,0,.25); }
+      .avatar.has3d .avatar-inner { visibility: hidden; }
       .lid {
         position: absolute; top: 28.6%; width: 14%; height: 7.2%;
         border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
@@ -537,6 +552,8 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
     var avatarEl = document.getElementById("avatar");
     var mouthEl  = document.getElementById("mouth");
     var conv = null;          // ElevenLabs voice session
+    var agentMode = "listening";
+    var callLive = false;     // true between onConnect and onDisconnect
     var talkUntil = 0;        // chat mode: move the mouth for a while after a reply
     var mouthLevel = 0;
 
@@ -570,6 +587,39 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
       return 0;
     }
 
+    /* 3D head: pick mouth shapes (visemes) from the voice's frequency bands.
+       Works for any language because it listens to the sound, not the words. */
+    var VISEMES = ["viseme_aa", "viseme_O", "viseme_E", "viseme_SS", "viseme_PP"];
+    var visemeVals = {};
+    function bandAvg(data, f0, f1, nyquist) {
+      var n = data.length, a = Math.floor(f0 / nyquist * n), b = Math.min(n, Math.ceil(f1 / nyquist * n)), s = 0;
+      for (var i = a; i < b; i++) s += data[i];
+      return b > a ? s / (b - a) / 255 : 0;
+    }
+    function visemeTargets(level) {
+      var t = {}; VISEMES.forEach(function (v) { t[v] = 0; });
+      var open = Math.max(0, Math.min(1, (level - 0.04) * 2.2));
+      if (open <= 0) { t.viseme_PP = mouthLevel > 0.05 ? 0.25 : 0; return t; }
+      var data = null;
+      if (conv && conv.getOutputByteFrequencyData) { try { data = conv.getOutputByteFrequencyData(); } catch (e) {} }
+      if (data && data.length) {
+        var ny = 8000;  // websocket audio is 16 kHz
+        var lo = bandAvg(data, 150, 600, ny), mid = bandAvg(data, 600, 1500, ny),
+            hi = bandAvg(data, 1500, 3500, ny), air = bandAvg(data, 3500, 7500, ny);
+        var tot = lo + mid + hi + 1e-3;
+        t.viseme_aa = open * Math.min(1, 2.8 * mid / tot);
+        t.viseme_O  = open * Math.min(1, 2.0 * lo / tot);
+        t.viseme_E  = open * Math.min(1, 2.6 * hi / tot);
+        t.viseme_SS = Math.max(0, Math.min(1, 2 * air - mid)) * 0.6;
+      } else {
+        // chat replies: cycle through shapes
+        var k = Math.floor(Date.now() / 140) % 3;
+        t[["viseme_aa", "viseme_O", "viseme_E"][k]] = open;
+      }
+      VISEMES.forEach(function (v) { t[v] = Math.min(0.7, t[v]); });
+      return t;
+    }
+
     // Mouth follows the agent's output volume (0..1), smoothed.
     (function mouthLoop() {
       var target = speechLevel();
@@ -577,6 +627,12 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
       var open = mouthLevel < 0.06 ? 0 : Math.min(1, 0.25 + mouthLevel * 1.2);
       mouthEl.style.opacity = open > 0 ? 1 : 0;
       mouthEl.style.transform = "translateY(-50%) scaleY(" + Math.max(0.1, open) + ")";
+      if (window.maya3d && !(conv && window.headAudioActive)) {
+        var tv = visemeTargets(mouthLevel);
+        VISEMES.forEach(function (v) {
+          if (Math.abs((visemeVals[v] || 0) - tv[v]) > 0.02) { window.maya3d.setValue(v, tv[v], 60); visemeVals[v] = tv[v]; }
+        });
+      }
       requestAnimationFrame(mouthLoop);
     })();
 
@@ -608,8 +664,9 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
     if (!window.ElevenLabsClient) useWidgetFallback();
 
     async function toggleCall() {
-      if (conv) { var c = conv; conv = null; setCallUI("idle"); try { await c.endSession(); } catch (e) {} return; }
+      if (conv) { var c = conv; conv = null; callLive = false; setCallUI("idle"); try { await c.endSession(); } catch (e) {} return; }
       setCallUI("connecting");
+      agentMode = "listening";
       try {
         await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (e) {
@@ -621,11 +678,15 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
         conv = await ElevenLabsClient.Conversation.startSession({
           agentId: EL_AGENT,
           connectionType: "websocket",
-          onConnect: function () { setCallUI("listening"); },
-          onDisconnect: function (d) { console.log("Maya call ended", JSON.stringify(d)); conv = null; setCallUI("idle"); },
+          onConnect: function () { callLive = true; setCallUI(agentMode); },
+          onDisconnect: function (d) { callLive = false; console.log("Maya call ended", JSON.stringify(d)); conv = null; setCallUI("idle"); },
           onError: function (m) { console.warn("Maya voice error", m); },
-          onModeChange: function (p) { if (conv) setCallUI(p.mode === "speaking" ? "speaking" : "listening"); }
+          onModeChange: function (p) {
+        agentMode = p.mode === "speaking" ? "speaking" : "listening";
+        if (callLive) setCallUI(agentMode);
+      }
         });
+        if (window.attachLipSync) window.attachLipSync(conv);
       } catch (e) {
         console.warn("Maya voice failed", e);
         conv = null; setCallUI("idle");
@@ -636,9 +697,89 @@ def render(agent_id, lang_pills, sub_suffix="", voice_hint="Talk to Maya in Dutc
     """
 
     html = html.replace("</head>", _avatar_css + "</head>", 1)
+    if avatar_3d:
+        html = html.replace("</head>", _AVATAR_3D_HEAD + "</head>", 1)
+        _js = _js + _AVATAR_3D_JS.replace("__GLB_PATH__", avatar_3d)
     _js = _js + _avatar_js
 
     # Inject JS before </body>, using the same agent id as the voice widget
     html = html.replace("</body>", _js.replace("__AGENT_ID__", agent_id) + "</body>", 1)
 
-    components.html(html, height=820, scrolling=False)
+    components.html(html, height=960 if avatar_3d else 820, scrolling=False)
+
+
+# 3D talking head (TalkingHead, MIT: github.com/met4citizen/TalkingHead) on three.js.
+_AVATAR_3D_HEAD = """
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
+    "talkinghead": "https://cdn.jsdelivr.net/npm/@met4citizen/talkinghead@1.8.2/modules/talkinghead.mjs",
+    "headaudio": "https://cdn.jsdelivr.net/npm/@met4citizen/headaudio@1.1.0/dist/headaudio.min.mjs"
+} }
+</script>
+"""
+
+_AVATAR_3D_JS = """
+<script type="module">
+import { TalkingHead } from "talkinghead";
+import { HeadAudio } from "headaudio";
+const HA_BASE = "https://cdn.jsdelivr.net/npm/@met4citizen/headaudio@1.1.0/dist/";
+const box = document.getElementById("avatar3d");
+const stage = document.getElementById("avatar");
+stage.classList.add("stage3d");
+try {
+  const head = new TalkingHead(box, {
+    cameraView: "upper", cameraDistance: -0.6, cameraRotateEnable: false, lipsyncModules: [],
+    modelPixelRatio: Math.min(2, window.devicePixelRatio || 1), modelFPS: 30,
+    // Same look as the HeadAudio demo: environment light only.
+    lightAmbientIntensity: 0, lightDirectIntensity: 0, lightSpotIntensity: 0,
+    avatarIdleEyeContact: 0.85, avatarSpeakingEyeContact: 0.8
+  });
+  await head.showAvatar({
+    url: new URL("__GLB_PATH__", document.baseURI).href,
+    body: "F", avatarMood: "neutral"
+  });
+  window.maya3d = head;
+  document.getElementById("avatar").classList.add("has3d");
+
+  // HeadAudio (MIT): listens to Maya's voice and picks the mouth shape for each sound.
+  let lipsync = null;
+  head.opt.update = (dt) => { if (lipsync) lipsync.update(dt); };
+  window.attachLipSync = async (conv) => {
+    window.headAudioActive = false;
+    lipsync = null;
+    try {
+      const analyser = conv.output && conv.output.getAnalyser && conv.output.getAnalyser();
+      if (!analyser) return;
+      const ctx = analyser.context;
+      const src = await (await fetch(HA_BASE + "headworklet.min.mjs")).text();
+      const blobUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      await ctx.audioWorklet.addModule(blobUrl);
+      const node = new HeadAudio(ctx, {
+        visemeMinMs: 90,
+        parameterData: { vadGateActiveDb: -45, vadGateInactiveDb: -60, silMode: 0 }
+      });
+      await node.loadModel(HA_BASE + "model-en-mixed.bin");
+      node.onvalue = (key, value) => {
+        if (head.mtAvatar[key]) Object.assign(head.mtAvatar[key], { newvalue: value, needsUpdate: true });
+      };
+      let lastEnded = 0;
+      node.onended = () => { lastEnded = Date.now(); };
+      node.onstarted = () => {
+        if (Date.now() - lastEnded > 400) { head.lookAtCamera(500); if (Math.random() < 0.5) head.speakWithHands(); }
+      };
+      analyser.connect(node);
+      lipsync = node;
+      window.headAudioActive = true;
+    } catch (e) {
+      console.warn("HeadAudio lip-sync unavailable, using simple mouth movement", e);
+    }
+  };
+} catch (e) {
+  console.warn("3D Maya unavailable, keeping the photo", e);
+  stage.classList.remove("stage3d");
+  box.remove();
+}
+</script>
+"""

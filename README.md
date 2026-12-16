@@ -102,3 +102,25 @@ agent id and labels. Maya's photo is "alive":
 The voice call uses the ElevenLabs JS SDK (`@elevenlabs/client`, loaded from
 jsDelivr) instead of the widget orb, because the widget doesn't tell the page when
 Maya is speaking. If the SDK can't load, the page falls back to the widget orb.
+
+---
+
+## 3D Maya (v2 only)
+
+`app_v2.py` shows a 3D talking head instead of the photo (`render(..., avatar_3d=...)`).
+- Library: [TalkingHead](https://github.com/met4citizen/TalkingHead) (MIT) on three.js,
+  both loaded from jsDelivr. She blinks, looks around and keeps eye contact on her own.
+- Lips: [HeadAudio](https://github.com/met4citizen/HeadAudio) (MIT) listens to the
+  ElevenLabs SDK's output audio and picks a mouth shape (viseme) for each sound, the
+  same approach as the "Ava" demo. If it can't start, a simpler frequency-band method
+  is used. Either way it follows the sound, so it works for Papiamentu, Dutch and English.
+- Model: `static/maya3d.glb`, made from TalkingHead's CC0 "mpfb" avatar (MakeHuman),
+  recoloured (warmer skin and hair, grey-blue top) and compressed from 37 MB to 4.5 MB.
+  Streamlit serves it from `app/static/` (`enableStaticServing` in `.streamlit/config.toml`).
+  Any GLB with a Mixamo-style rig plus ARKit and Oculus viseme blend shapes can replace it.
+- If WebGL or the model fails to load, the animated photo is shown instead.
+- **Demo face:** v2 currently uses `static/maya3d-demo.glb`, the Ready Player Me
+  "brunette" avatar shipped with TalkingHead (the face used by the Ava and HeadAudio
+  demos), shown head-and-shoulders on a dark stage like the HeadAudio demo. It is licensed **CC BY-NC 4.0, non-commercial only**. Switch v2 back
+  to `app/static/maya3d.glb` (CC0) or a commercially licensed model before any client or
+  public launch.
