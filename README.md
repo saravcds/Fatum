@@ -66,3 +66,24 @@ Then open http://localhost:8501 and paste your keys in the sidebar.
 - STT works best in **Chrome or Edge** (not Firefox/Safari)
 - For production: proxy ElevenLabs calls through your own backend
 - ElevenLabs Voice ID used: `EXAVITQu4vr4xnSDxMaL` (Sarah)
+
+---
+
+## Maya v2 (test agent)
+
+`app_v2.py` is the new version of the page. It runs on the ElevenLabs test agent
+"Maya TEST - Papiamento" (`agent_4801m9ydec13eht82r530hpa2pdr`), while `app.py`
+stays on the live POC agent and is unchanged.
+
+What's new in v2:
+- Voice widget and chat both use the test agent (Papiamentu, Dutch, English).
+- Chat now starts the conversation properly (`conversation_initiation_client_data`)
+  and sends text as `user_message`, so Maya greets you and answers typed messages.
+- Maya's greeting comes from the agent itself, and voice tags like `[happy]` are
+  hidden in the chat bubbles.
+- Maya's photo is loaded from `assets/maya.png` instead of a huge inline string.
+- The agent can be switched without a code change by setting `MAYA_AGENT_ID` in
+  Streamlit secrets.
+
+Run it locally with `streamlit run app_v2.py`. To deploy it next to the POC on
+Streamlit Cloud, create a second app from this repo with main file `app_v2.py`.
