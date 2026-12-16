@@ -727,7 +727,7 @@ const stage = document.getElementById("avatar");
 stage.classList.add("stage3d");
 try {
   const head = new TalkingHead(box, {
-    cameraView: "head", cameraDistance: 0.3, cameraY: 0.02, cameraRotateEnable: false, lipsyncModules: [],
+    cameraView: "upper", cameraDistance: -0.9, cameraY: 0.08, cameraRotateEnable: false, lipsyncModules: [],
     modelPixelRatio: Math.min(2, window.devicePixelRatio || 1), modelFPS: 30,
     // Same look as the HeadAudio demo: environment light only.
     lightAmbientIntensity: 0, lightDirectIntensity: 0, lightSpotIntensity: 0,
